@@ -1,0 +1,90 @@
+{
+  "negocio": {
+    "nombre": "Mi Empresa",
+    "tipo": "Panaderia",
+    "direccion": "Managua, Nicaragua",
+    "moneda": "C$",
+    "gastosMensuales": 30001,
+    "gananciaDeseada": 10,
+    "mermaPct": 5
+  },
+  "materias": [
+    {
+      "id": 1,
+      "nombre": "Harina de Trigo",
+      "unidad": "lb",
+      "stock": 50,
+      "costoProm": 22,
+      "min": 10,
+      "proveedor": "Distribuidora Central",
+      "vence": "2026-12-30"
+    },
+    {
+      "id": 2,
+      "nombre": "Azucar",
+      "unidad": "lb",
+      "stock": 20,
+      "costoProm": 18,
+      "min": 5,
+      "proveedor": "Distribuidora Central",
+      "vence": ""
+    },
+    {
+      "id": 3,
+      "nombre": "Manteca",
+      "unidad": "lb",
+      "stock": 15,
+      "costoProm": 35,
+      "min": 5,
+      "proveedor": "Proveedor Local",
+      "vence": ""
+    }
+  ],
+  "productos": [
+    {
+      "id": 1,
+      "nombre": "Pan Simple",
+      "precio": 19,
+      "stock": 10,
+      "costoUnit": 13.2,
+      "receta": [
+        {
+          "materia": "Harina de Trigo",
+          "cant": 0.5
+        },
+        {
+          "materia": "Azucar",
+          "cant": 0.1
+        },
+        {
+          "materia": "Manteca",
+          "cant": 0.05
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "nombre": "Queque Vainilla",
+      "precio": 120,
+      "stock": 5,
+      "costoUnit": 85,
+      "receta": [
+        {
+          "materia": "Harina de Trigo",
+          "cant": 1
+        },
+        {
+          "materia": "Azucar",
+          "cant": 0.5
+        },
+        {
+          "materia": "Manteca",
+          "cant": 0.3
+        }
+      ]
+    }
+  ],
+  "movimientos": [],
+  "ventas": [],
+  "creador": "Jamil Hernandez"
+}

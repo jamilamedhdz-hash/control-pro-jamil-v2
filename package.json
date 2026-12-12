@@ -1,0 +1,14 @@
+{
+  "name": "control-pro-jamil",
+  "version": "1.0.0",
+  "description": "CONTROL PRO - Creado por Jamil Hernandez",
+  "main": "server.js",
+  "author": "Jamil Hernandez",
+  "license": "Private",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": "20.x"
+  }
+}
