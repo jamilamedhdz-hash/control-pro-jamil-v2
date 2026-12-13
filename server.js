@@ -1,18 +1,44 @@
+// ============================================
+// CONTROL PRO 2.0 - SERVER - POR JAMIL HERNANDEZ
+// Lenguajes: JavaScript, Node.js
+// Base: datos.json - Listo para web permanente
+// Sirve para CUALQUIER negocio: Panaderia, Farmacia, Pulperia, etc.
+// ============================================
 const http = require('http');
 const fs = require('fs');
-const DB_FILE = 'datos.json';
+const path = require('path');
+const CONFIG = require('./config/config.js');
 const PORT = process.env.PORT || 3000;
+const DB_FILE = 'datos.json';
+
+// ---------- BASE DE DATOS ----------
 let db = {
-  negocio: { nombre: 'Mi Empresa', tipo: 'Panaderia', direccion: 'Managua, Nicaragua', moneda: 'C$', gastosMensuales: 3000, gananciaDeseada: 25, mermaPct: 5 },
+  negocio: { ...CONFIG.negocio_defecto },
+  config: { idioma: CONFIG.idioma_defecto, tema: CONFIG.tema_defecto, ivaPct: CONFIG.ivaPct },
   materias: [], productos: [], movimientos: [], ventas: [],
+  activos: [], pasivos: [], gastos: [],
   creador: 'Jamil Hernandez'
 };
-if (fs.existsSync(DB_FILE)) { try { let t = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); db = { ...db, ...t, creador: 'Jamil Hernandez' }; } catch (e) {} }
-function guardar() { try { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); } catch (e) {} }
-function kardex(tipo, nombre, cantidad, costo, motivo, detalle) {
-  db.movimientos.unshift({ id: Date.now() + Math.random(), fecha: new Date().toLocaleString('es-NI', { timeZone: 'America/Managua' }), tipo, nombre, cantidad: Number(cantidad) || 0, costo: Number(costo) || 0, motivo, detalle: detalle || '' });
-  if (db.movimientos.length > 800) db.movimientos.pop(); guardar();
+
+if (fs.existsSync(DB_FILE)) {
+  try {
+    let t = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    db = { ...db, ...t, creador: 'Jamil Hernandez', config: { ...db.config, ...(t.config || {}) } };
+    if (!db.activos) db.activos = [];
+    if (!db.pasivos) db.pasivos = [];
+    if (!db.gastos) db.gastos = [];
+  } catch (e) {}
 }
+
+function guardar() { try { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); } catch (e) {} }
+
+function kardex(tipo, nombre, cantidad, costo, motivo, detalle) {
+  db.movimientos.unshift({ id: Date.now() + Math.random(), fecha: new Date().toLocaleString('es-NI', { timeZone: CONFIG.zona_horaria }), tipo, nombre, cantidad: Number(cantidad) || 0, costo: Number(costo) || 0, motivo, detalle: detalle || '' });
+  if (db.movimientos.length > 800) db.movimientos.pop();
+  guardar();
+}
+
+// Datos de ejemplo solo si está vacío - Sirve para cualquier negocio, cambialos después
 if (db.materias.length === 0 && db.productos.length === 0) {
   db.materias = [
     { id: 1, nombre: 'Harina de Trigo', unidad: 'lb', stock: 50, costoProm: 22, min: 10, proveedor: 'Distribuidora Central', vence: '2026-12-30' },
@@ -25,10 +51,14 @@ if (db.materias.length === 0 && db.productos.length === 0) {
   ];
   guardar();
 }
+
+// ---------- ANALISIS + IMPUESTOS + ACTIVOS / PASIVOS ----------
 function analizar() {
   let gastoPorUnidad = (Number(db.negocio.gastosMensuales) || 3000) / 600;
   let mermaFactor = 1 + (Number(db.negocio.mermaPct) || 5) / 100;
   let gananciaFactor = 1 + (Number(db.negocio.gananciaDeseada) || 25) / 100;
+  let ivaPct = Number(db.config.ivaPct ?? CONFIG.ivaPct) || 0;
+
   let analisis = db.productos.map(p => {
     let costoMP = Number(p.costoUnit) || 0;
     let costoRealActual = 0;
@@ -41,32 +71,75 @@ function analizar() {
     let ganancia = (Number(p.precio) || 0) - costoTotal;
     let margen = p.precio > 0 ? (ganancia / p.precio * 100) : 0;
     let estado = 'EQUILIBRADO', color = 'green', reco = '';
-    if (ganancia < 0) { estado = 'PERDIENDO'; color = 'red'; reco = 'Perdes C$ ' + Math.abs(ganancia).toFixed(2) + ' por unidad. Minimo C$ ' + precioMinimo + ' - Ideal C$ ' + precioIdeal; }
-    else if (margen < 12) { estado = 'MUY JUSTO'; color = 'yellow'; reco = 'Ganas muy poco. Ideal C$ ' + precioIdeal; }
-    else if (margen <= 35) { estado = 'EQUILIBRADO'; color = 'green'; reco = 'Bien equilibrado. Ideal C$ ' + precioIdeal; }
-    else { estado = 'ALTO'; color = 'darkgreen'; reco = 'Precio alto pero saludable. Ideal C$ ' + precioIdeal; }
+    if (ganancia < 0) { estado = 'PERDIENDO'; color = 'red'; reco = 'Perdes ' + db.negocio.moneda + ' ' + Math.abs(ganancia).toFixed(2) + ' por unidad. Minimo ' + db.negocio.moneda + ' ' + precioMinimo + ' - Ideal ' + db.negocio.moneda + ' ' + precioIdeal; }
+    else if (margen < 12) { estado = 'MUY JUSTO'; color = 'yellow'; reco = 'Ganas muy poco. Ideal ' + db.negocio.moneda + ' ' + precioIdeal; }
+    else if (margen <= 35) { estado = 'EQUILIBRADO'; color = 'green'; reco = 'Bien equilibrado. Ideal ' + db.negocio.moneda + ' ' + precioIdeal; }
+    else { estado = 'ALTO'; color = 'darkgreen'; reco = 'Precio alto pero saludable. Ideal ' + db.negocio.moneda + ' ' + precioIdeal; }
     let ventasP = db.ventas.filter(v => v.producto === p.nombre);
     return { ...p, costoMP: parseFloat(costoMP.toFixed(2)), costoConMerma: parseFloat(costoConMerma.toFixed(2)), gastoPorUnidad: parseFloat(gastoPorUnidad.toFixed(2)), costoTotal: parseFloat(costoTotal.toFixed(2)), ganancia: parseFloat(ganancia.toFixed(2)), margen: parseFloat(margen.toFixed(1)), precioIdeal, precioMinimo, estado, color, reco, gananciaTotal: ventasP.reduce((s, v) => s + (Number(v.ganancia) || 0), 0), veces: ventasP.reduce((s, v) => s + (Number(v.cantidad) || 0), 0) };
   });
+
   let totalGananciaVentas = db.ventas.reduce((s, v) => s + (Number(v.ganancia) || 0), 0);
   let totalMerma = db.movimientos.filter(m => m.motivo === 'Merma / Dano' || m.motivo === 'Vencimiento').reduce((s, m) => s + (Number(m.cantidad) || 0) * (Number(m.costo) || 0), 0);
   let valorMP = db.materias.reduce((s, m) => s + (Number(m.stock) || 0) * (Number(m.costoProm) || 0), 0);
   let valorPT = db.productos.reduce((s, p) => s + (Number(p.stock) || 0) * (Number(p.costoUnit) || 0), 0);
   let gananciaNeta = totalGananciaVentas - totalMerma;
+
+  let totalVentasBrutas = db.ventas.reduce((s, v) => s + (Number(v.total) || 0), 0);
+  let totalIVA = totalVentasBrutas * (ivaPct / 100);
+  let totalGastos = (db.gastos || []).reduce((s, g) => s + (Number(g.monto) || 0), 0);
+  let gananciaReal = totalGananciaVentas - totalIVA - totalGastos - totalMerma;
+
+  let totalActivos = (db.activos || []).reduce((s, a) => s + (Number(a.monto) || 0), 0) + valorMP + valorPT;
+  let totalPasivos = (db.pasivos || []).reduce((s, p) => s + (Number(p.monto) || 0), 0);
+  let patrimonio = totalActivos - totalPasivos;
+
   let recos = [];
   let perdiendo = analisis.filter(a => a.ganancia < 0);
-  if (perdiendo.length > 0) recos.push({ tipo: 'alerta', texto: 'Perdiendo en: ' + perdiendo.map(a => a.nombre + ' (ideal C$ ' + a.precioIdeal + ')').join(', ') });
-  if (totalMerma > 0) recos.push({ tipo: 'alerta', texto: 'Perdiste C$ ' + totalMerma.toFixed(2) + ' por merma / vencimiento.' });
+  if (perdiendo.length > 0) recos.push({ tipo: 'alerta', texto: 'Perdiendo en: ' + perdiendo.map(a => a.nombre + ' (ideal ' + db.negocio.moneda + ' ' + a.precioIdeal + ')').join(', ') });
+  if (totalMerma > 0) recos.push({ tipo: 'alerta', texto: 'Perdiste ' + db.negocio.moneda + ' ' + totalMerma.toFixed(2) + ' por merma / vencimiento.' });
   let bajos = db.materias.filter(m => Number(m.stock) <= Number(m.min));
   if (bajos.length > 0) recos.push({ tipo: 'alerta', texto: 'Stock bajo: ' + bajos.map(m => m.nombre + ' (' + m.stock + ' ' + m.unidad + ')').join(', ') });
-  if (gananciaNeta >= 0) recos.push({ tipo: 'ok', texto: 'En total vas ganando C$ ' + gananciaNeta.toFixed(2) + ' (ventas - merma).' });
-  else recos.push({ tipo: 'alerta', texto: 'En total estas en perdida de C$ ' + Math.abs(gananciaNeta).toFixed(2) + '.' });
-  recos.push({ tipo: 'info', texto: 'Calculo real: Costo Materia Prima + Merma ' + db.negocio.mermaPct + '% + Gastos C$ ' + gastoPorUnidad.toFixed(2) + ' + Ganancia ' + db.negocio.gananciaDeseada + '% = Precio Ideal. Sin exagerar.' });
-  return { analisis, totalGananciaVentas, totalMerma, gananciaNeta, valorMP, valorPT, valorTotal: valorMP + valorPT, recos, gastoPorUnidad };
+  if (gananciaNeta >= 0) recos.push({ tipo: 'ok', texto: 'En total vas ganando ' + db.negocio.moneda + ' ' + gananciaNeta.toFixed(2) + ' (ventas - merma).' });
+  else recos.push({ tipo: 'alerta', texto: 'En total estas en perdida de ' + db.negocio.moneda + ' ' + Math.abs(gananciaNeta).toFixed(2) + '.' });
+  recos.push({ tipo: 'info', texto: 'IVA ' + ivaPct + '% = ' + db.negocio.moneda + ' ' + totalIVA.toFixed(2) + ' | Gastos extras ' + db.negocio.moneda + ' ' + totalGastos.toFixed(2) + ' | Ganancia Real ' + db.negocio.moneda + ' ' + gananciaReal.toFixed(2) + ' | Patrimonio ' + db.negocio.moneda + ' ' + patrimonio.toFixed(2) });
+
+  return { analisis, totalGananciaVentas, totalMerma, gananciaNeta, valorMP, valorPT, valorTotal: valorMP + valorPT, recos, gastoPorUnidad, totalIVA, totalGastos, gananciaReal, totalActivos, totalPasivos, patrimonio, ivaPct };
 }
+
+// ---------- SERVIDOR ----------
 const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  if (req.url === '/api/datos' && req.method === 'GET') { let a = analizar(); res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ...db, ...a, creador: 'Jamil Hernandez' })); return; }
+
+  // 1. Servir archivos de /public - ESTO HACE QUE FUNCIONE index.html, css y js
+  if (req.method === 'GET' && (req.url === '/' || req.url.startsWith('/css/') || req.url.startsWith('/js/'))) {
+    let file = req.url === '/' ? '/index.html' : req.url;
+    let filePath = path.join(__dirname, 'public', file);
+    if (fs.existsSync(filePath)) {
+      let ext = path.extname(filePath);
+      let type = ext === '.css' ? 'text/css' : ext === '.js' ? 'application/javascript' : 'text/html; charset=utf-8';
+      res.setHeader('Content-Type', type);
+      res.end(fs.readFileSync(filePath));
+      return;
+    }
+  }
+
+  if (req.url === '/api/datos' && req.method === 'GET') {
+    let a = analizar();
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ ...db, ...a, creador: 'Jamil Hernandez' }));
+    return;
+  }
+
+  if (req.url === '/api/config' && req.method === 'GET') {
+    let locales = {};
+    try { locales.es = JSON.parse(fs.readFileSync(path.join(__dirname, 'locales', 'es.json'), 'utf8')); } catch (e) { locales.es = {}; }
+    try { locales.en = JSON.parse(fs.readFileSync(path.join(__dirname, 'locales', 'en.json'), 'utf8')); } catch (e) { locales.en = {}; }
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ config: db.config, locales }));
+    return;
+  }
+
   if (req.method === 'POST') {
     let b = ''; req.on('data', c => b += c); req.on('end', () => {
       let d = {}; try { d = JSON.parse(b || '{}'); } catch (e) { d = {}; }
@@ -77,6 +150,12 @@ const server = http.createServer((req, res) => {
           if (d.gastosMensuales !== undefined && d.gastosMensuales !== '') db.negocio.gastosMensuales = parseFloat(d.gastosMensuales);
           if (d.gananciaDeseada !== undefined && d.gananciaDeseada !== '') db.negocio.gananciaDeseada = parseFloat(d.gananciaDeseada);
           if (d.mermaPct !== undefined && d.mermaPct !== '') db.negocio.mermaPct = parseFloat(d.mermaPct);
+        }
+        if (req.url === '/api/config') {
+          if (d.idioma) db.config.idioma = d.idioma;
+          if (d.tema) db.config.tema = d.tema;
+          if (d.ivaPct !== undefined && d.ivaPct !== '') db.config.ivaPct = parseFloat(d.ivaPct);
+          if (d.moneda) db.negocio.moneda = d.moneda;
         }
         if (req.url === '/api/materia') {
           if (!d.nombre) { ok = false; error = 'Falta nombre'; }
@@ -95,20 +174,20 @@ const server = http.createServer((req, res) => {
         }
         if (req.url === '/api/vender') {
           let prod = db.productos.find(x => x.id == d.id);
-          if (!prod) { ok = false; error = 'Producto no encontrado'; } else if (prod.stock < Number(d.cantidad)) { ok = false; error = 'Sin stock. Tienes ' + prod.stock; } else { prod.stock -= Number(d.cantidad); let a = analizar(); let ana = a.analisis.find(x => x.id == prod.id); let costoReal = ana ? ana.costoTotal : (prod.costoUnit || 0); let total = prod.precio * Number(d.cantidad); let ganancia = (prod.precio - costoReal) * Number(d.cantidad); db.ventas.unshift({ id: Date.now(), producto: prod.nombre, cantidad: Number(d.cantidad), total, ganancia, cliente: d.cliente || 'Cliente General', fecha: new Date().toLocaleString('es-NI', { timeZone: 'America/Managua' }) }); kardex('SALIDA', prod.nombre, parseInt(d.cantidad), costoReal, 'Venta', ''); }
+          if (!prod) { ok = false; error = 'Producto no encontrado'; } else if (prod.stock < Number(d.cantidad)) { ok = false; error = 'Sin stock. Tienes ' + prod.stock; } else { prod.stock -= Number(d.cantidad); let a = analizar(); let ana = a.analisis.find(x => x.id == prod.id); let costoReal = ana ? ana.costoTotal : (prod.costoUnit || 0); let total = prod.precio * Number(d.cantidad); let ganancia = (prod.precio - costoReal) * Number(d.cantidad); let iva = total * ((Number(db.config.ivaPct) || 0) / 100); db.ventas.unshift({ id: Date.now(), producto: prod.nombre, cantidad: Number(d.cantidad), total, ganancia, iva, cliente: d.cliente || 'Cliente General', fecha: new Date().toLocaleString('es-NI', { timeZone: CONFIG.zona_horaria }) }); kardex('SALIDA', prod.nombre, parseInt(d.cantidad), costoReal, 'Venta', ''); }
         }
         if (req.url === '/api/cambiar-precio') { let prod = db.productos.find(x => x.id == d.id); if (prod) prod.precio = parseFloat(d.precio); }
-        if (req.url === '/api/eliminar') { if (d.tipo === 'materia') db.materias = db.materias.filter(x => x.id != d.id); if (d.tipo === 'producto') db.productos = db.productos.filter(x => x.id != d.id); }
+        if (req.url === '/api/eliminar') { if (d.tipo === 'materia') db.materias = db.materias.filter(x => x.id != d.id); if (d.tipo === 'producto') db.productos = db.productos.filter(x => x.id != d.id); if (d.tipo === 'activo') db.activos = db.activos.filter(x => x.id != d.id); if (d.tipo === 'pasivo') db.pasivos = db.pasivos.filter(x => x.id != d.id); if (d.tipo === 'gasto') db.gastos = db.gastos.filter(x => x.id != d.id); }
+        if (req.url === '/api/activo') { if (!d.nombre || d.monto === undefined) { ok = false; error = 'Falta nombre y monto'; } else db.activos.push({ id: Date.now(), nombre: d.nombre, tipo: d.tipo || 'Efectivo', monto: parseFloat(d.monto), fecha: new Date().toLocaleString('es-NI', { timeZone: CONFIG.zona_horaria }) }); }
+        if (req.url === '/api/pasivo') { if (!d.nombre || d.monto === undefined) { ok = false; error = 'Falta nombre y monto'; } else db.pasivos.push({ id: Date.now(), nombre: d.nombre, tipo: d.tipo || 'Proveedor', monto: parseFloat(d.monto), fecha: new Date().toLocaleString('es-NI', { timeZone: CONFIG.zona_horaria }) }); }
+        if (req.url === '/api/gasto') { if (!d.nombre || d.monto === undefined) { ok = false; error = 'Falta nombre y monto'; } else db.gastos.push({ id: Date.now(), nombre: d.nombre, tipo: d.tipo || 'Impuesto', monto: parseFloat(d.monto), fecha: new Date().toLocaleString('es-NI', { timeZone: CONFIG.zona_horaria }) }); }
       } catch (err) { ok = false; error = err.message; }
       guardar(); res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok, error }));
     });
     return;
   }
-  if (req.url === '/') {
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>CONTROL PRO - Por Jamil Hernandez</title><style>*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}body{background:#f3f4f6;color:#111827}button{cursor:pointer}.wrap{max-width:1300px;margin:0 auto;padding:16px}.top{background:#111827;color:#fff;padding:18px 22px;border-radius:14px;display:flex;justify-content:space-between;align-items:center}.top b{font-size:22px}.live{display:flex;align-items:center;gap:8px;background:#065f46;padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700}.dot{width:9px;height:9px;background:#4ade80;border-radius:50%;animation:blink 1s infinite}@keyframes blink{50%{opacity:.3}}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}@media(max-width:800px){.kpis{grid-template-columns:1fr 1fr}}.kpi{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px}.kpi span{font-size:11px;letter-spacing:1px;color:#6b7280;font-weight:700}.kpi b{font-size:24px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.tab{border:1px solid #e5e7eb;background:#fff;padding:11px 16px;border-radius:10px;font-weight:700}.tab.active{background:#111827;color:#fff}.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}@media(max-width:900px){.grid{grid-template-columns:1fr}}.card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:18px}.card h3{font-size:16px;margin-bottom:8px}.small{font-size:12px;color:#6b7280;line-height:1.5}label{font-size:12px;color:#6b7280;font-weight:600;display:block;margin:9px 0 4px}input,select{width:100%;padding:11px;border:1.5px solid #e5e7eb;border-radius:9px;font-size:14px}.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.btn{width:100%;background:#111827;color:#fff;border:0;padding:13px;border-radius:10px;font-weight:700}.btn-green{background:#065f46}.row{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #f3f4f6;font-size:13px}.pill{font-size:11px;padding:4px 8px;border-radius:999px;font-weight:700}.red{background:#fef2f2;color:#b91c1c}.green{background:#ecfdf5;color:#065f46}.yellow{background:#fffbeb;color:#92400e}.darkgreen{background:#065f46;color:#fff}.hidden{display:none}.reco{border-radius:12px;padding:12px;margin-bottom:10px;font-size:13px;line-height:1.5}.reco-red{background:#fef2f2;border:1px solid #fecaca}.reco-green{background:#ecfdf5;border:1px solid #a7f3d0}.reco-info{background:#eff6ff;border:1px solid #bfdbfe}.footer{text-align:center;color:#6b7280;font-size:12px;margin-top:24px;padding:16px;border-top:1px solid #e5e7eb;line-height:1.6}.footer b{color:#111827}.toast{position:fixed;bottom:20px;right:20px;background:#111827;color:#fff;padding:14px 18px;border-radius:12px;font-weight:700;display:none;z-index:99}</style></head><body><div class="wrap"><div class="top"><div><b id="negNombre">Mi Empresa</b><br><span style="color:#9ca3af;font-size:12px">CONTROL PRO • Creado por Jamil Hernandez</span></div><div class="live"><span class="dot"></span><span id="liveHora">EN VIVO</span></div></div><div class="kpis"><div class="kpi"><span>GANANCIA NETA EN VIVO</span><b id="ganNeta">C$ 0</b><div class="small" id="ganNetaSub"></div></div><div class="kpi"><span>GANANCIA POR VENTAS</span><b id="ganVentas">C$ 0</b></div><div class="kpi"><span>PERDIDA POR MERMA</span><b id="perdMerma" style="color:#b91c1c">C$ 0</b></div><div class="kpi"><span>VALOR EN INVENTARIO</span><b id="valorTotal">C$ 0</b><div class="small" id="valorSub"></div></div></div><div class="card" style="margin-bottom:14px"><h3>Recomendaciones en Tiempo Real</h3><div id="recos"></div><div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:14px"><h3 style="font-size:14px">Tus numeros reales</h3><div class="row2"><div><label>Gastos mensuales reales C$</label><input id="cfgGastos" type="number" value="3000" oninput="guardarConfig()"></div><div><label>Ganancia que queres (%)</label><input id="cfgGanancia" type="number" value="25" oninput="guardarConfig()"></div></div><div class="row2"><div><label>Merma normal (%)</label><input id="cfgMerma" type="number" value="5" oninput="guardarConfig()"></div><div><label>Nombre de tu empresa</label><input id="cfgNombre" oninput="guardarConfig()"></div></div></div></div><div class="tabs"><button class="tab active" id="t-panel" onclick="show('panel')">Panel Ganancia / Perdida</button><button class="tab" id="t-materia" onclick="show('materia')">Materia Prima</button><button class="tab" id="t-produccion" onclick="show('produccion')">Produccion y Ventas</button><button class="tab" id="t-kardex" onclick="show('kardex')">Kardex</button></div><div id="v-panel"><div class="card"><h3>Por Producto - En Vivo</h3><div id="listaAnalisis"></div></div></div><div id="v-materia" class="hidden"><div class="grid"><div class="card"><h3>Materia Prima</h3><div id="listaMP"></div><h3 style="margin-top:14px">Agregar Materia Prima</h3><label>Nombre *</label><input id="mpNombre" placeholder="Ej. Harina de Trigo"><div class="row2"><div><label>Unidad</label><select id="mpUnidad"><option>lb</option><option>kg</option><option>litro</option><option>unidad</option><option>caja</option></select></div><div><label>Proveedor</label><input id="mpProv"></div></div><div class="row2"><div><label>Stock *</label><input id="mpStock" type="number" placeholder="50"></div><div><label>Costo Promedio C$ *</label><input id="mpCosto" type="number" placeholder="22"></div></div><div class="row2"><div><label>Stock Minimo</label><input id="mpMin" type="number" placeholder="10"></div><div><label>Vencimiento</label><input id="mpVence" type="date"></div></div><button class="btn btn-green" onclick="addMP()" style="margin-top:10px">Guardar Materia Prima</button></div><div><div class="card"><h3>Entrada - Compra</h3><label>Materia</label><select id="entMP"></select><div class="row2"><div><label>Cantidad</label><input id="entCant" type="number" value="10"></div><div><label>Costo por Unidad</label><input id="entCosto" type="number" value="22"></div></div><button class="btn" onclick="entrada()" style="margin-top:10px">Registrar Entrada</button></div><div class="card" style="margin-top:14px"><h3>Salida - Merma / Uso</h3><label>Que salio?</label><select id="salMP"></select><div class="row2"><div><label>Cantidad</label><input id="salCant" type="number" value="1"></div><div><label>Motivo</label><select id="salMotivo"><option>Merma / Dano</option><option>Vencimiento</option><option>Uso Interno / Consumo</option><option>Ajuste por Conteo</option></select></div></div><button class="btn" onclick="salida()" style="margin-top:10px;background:#991b1b">Registrar Salida</button></div></div></div></div><div id="v-produccion" class="hidden"><div class="grid"><div class="card"><h3>Productos Terminados</h3><div id="listaPT"></div><h3 style="margin-top:14px">Crear Producto</h3><label>Nombre *</label><input id="ptNombre" placeholder="Ej. Pan Simple"><div class="row2"><div><label>Precio Venta C$ *</label><input id="ptPrecio" type="number" placeholder="19"></div><div><label>Receta Ej: Harina de Trigo:0.5, Azucar:0.1</label><input id="ptReceta" placeholder="Harina de Trigo:0.5, Azucar:0.1"></div></div><button class="btn btn-green" onclick="addPT()" style="margin-top:10px">Crear Producto</button></div><div><div class="card"><h3>Producir</h3><label>Producto</label><select id="prodSel"></select><label>Cantidad</label><input id="prodCant" type="number" value="20"><div id="prodDetalle" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:12px;margin:10px 0;font-size:13px"></div><button class="btn" onclick="producir()">Producir Ahora</button></div><div class="card" style="margin-top:14px"><h3>Vender</h3><label>Producto</label><select id="venSel"></select><div class="row2"><div><label>Cantidad</label><input id="venCant" type="number" value="1"></div><div><label>Cliente</label><input id="venCliente" placeholder="Cliente General"></div></div><button class="btn btn-green" onclick="vender()" style="margin-top:10px">Vender</button><div id="listaVentas" style="margin-top:10px"></div></div></div></div></div><div id="v-kardex" class="hidden"><div class="card"><h3>Kardex</h3><input id="filtroK" placeholder="Buscar..." oninput="renderK()"><div id="listaK" style="margin-top:10px"></div></div></div><div class="footer">© 2026 CONTROL PRO • Creado y desarrollado por <b>Jamil Hernandez</b> • Managua, Nicaragua<br>Sistema de Control de Materia Prima, Produccion y Ganancia en Tiempo Real</div></div><div class="toast" id="toast"></div><script>let D=null;let timer=null;function show(v){['panel','materia','produccion','kardex'].forEach(x=>{document.getElementById('v-'+x).classList.toggle('hidden',x!==v);document.getElementById('t-'+x).classList.toggle('active',x===v);});}function toast(m){let t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2500);}async function cargar(){try{let r=await fetch('/api/datos');D=await r.json();document.getElementById('negNombre').textContent=D.negocio.nombre;document.getElementById('liveHora').textContent='EN VIVO - '+new Date().toLocaleTimeString('es-NI',{timeZone:'America/Managua'});document.getElementById('ganNeta').textContent=D.negocio.moneda+' '+D.gananciaNeta.toFixed(2);document.getElementById('ganNeta').style.color=D.gananciaNeta<0?'#b91c1c':'#065f46';document.getElementById('ganNetaSub').textContent=D.gananciaNeta<0?'Estas en perdida':'Vas ganando';document.getElementById('ganVentas').textContent=D.negocio.moneda+' '+D.totalGananciaVentas.toFixed(2);document.getElementById('perdMerma').textContent=D.negocio.moneda+' '+D.totalMerma.toFixed(2);document.getElementById('valorTotal').textContent=D.negocio.moneda+' '+D.valorTotal.toFixed(2);document.getElementById('valorSub').textContent='MP C$ '+D.valorMP.toFixed(2)+' + PT C$ '+D.valorPT.toFixed(2);document.getElementById('recos').innerHTML=D.recos.map(rec=>'<div class="reco '+(rec.tipo==='alerta'?'reco-red':rec.tipo==='ok'?'reco-green':'reco-info')+'">'+rec.texto+'</div>').join('');document.getElementById('listaAnalisis').innerHTML=D.analisis.map(p=>{let cls=p.color==='red'?'red':p.color==='yellow'?'yellow':p.color==='darkgreen'?'darkgreen':'green';return '<div class="row"><div><b>'+p.nombre+'</b> <span class="pill '+cls+'">'+p.estado+'</span><br><span class="small">Costo Materia Prima C$ '+p.costoMP+' + Merma + Gastos = Costo Total C$ '+p.costoTotal+'<br>Precio Actual C$ '+p.precio+' | Ganas C$ '+p.ganancia+' ('+p.margen+'%) | Ideal C$ '+p.precioIdeal+' | Minimo C$ '+p.precioMinimo+'<br>'+p.reco+'</span></div><div style="text-align:right;min-width:190px"><input type="number" value="'+p.precio+'" id="precio-'+p.id+'" style="width:90px;display:inline-block"><button onclick="cambiarPrecio('+p.id+')" style="background:#111827;color:#fff;border:0;padding:9px 12px;border-radius:8px">Aplicar</button><br><button onclick="usarIdeal('+p.id+','+p.precioIdeal+')" style="background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;padding:7px 10px;border-radius:8px;margin-top:6px;font-weight:700">Usar Ideal C$ '+p.precioIdeal+'</button></div></div>'}).join('')||'<p class="small">Sin productos.</p>';document.getElementById('listaMP').innerHTML=D.materias.map(m=>'<div class="row"><div><b>'+m.nombre+'</b><br><span class="small">Prov: '+(m.proveedor||'-')+'</span></div><div style="text-align:right"><span class="pill '+(m.stock<=m.min?'red':'green')+'">Stock '+m.stock+' '+m.unidad+'</span><br><span class="small">Costo Prom C$ '+m.costoProm+'</span></div></div>').join('');document.getElementById('entMP').innerHTML=D.materias.map(m=>'<option>'+m.nombre+'</option>').join('');document.getElementById('salMP').innerHTML=D.materias.map(m=>'<option>'+m.nombre+'</option>').join('')+D.productos.map(p=>'<option>'+p.nombre+'</option>').join('');document.getElementById('listaPT').innerHTML=D.productos.map(p=>'<div class="row"><div><b>'+p.nombre+'</b><br><span class="small">Receta: '+(p.receta||[]).map(r=>r.materia+': '+r.cant).join(', ')+'</span></div><div style="text-align:right"><span class="pill green">Stock '+p.stock+'</span><br><span class="small">Costo C$ '+(p.costoUnit||0)+' | Precio C$ '+p.precio+'</span></div></div>').join('');document.getElementById('prodSel').innerHTML=D.productos.map(p=>'<option value="'+p.id+'">'+p.nombre+'</option>').join('');document.getElementById('venSel').innerHTML=D.productos.map(p=>'<option value="'+p.id+'">'+p.nombre+' - C$ '+p.precio+' (Stock '+p.stock+')</option>').join('');document.getElementById('listaVentas').innerHTML=D.ventas.slice(0,8).map(v=>'<div class="row"><span>'+v.producto+' x'+v.cantidad+' - '+v.cliente+'</span><b>C$ '+v.total.toFixed(2)+' | Ganancia C$ '+v.ganancia.toFixed(2)+'</b></div>').join('')||'<p class="small">Sin ventas.</p>';renderK();actualizarProd();}catch(e){}}function actualizarProd(){if(!D)return;let id=document.getElementById('prodSel').value;let p=D.productos.find(x=>x.id==id);let cant=parseInt(document.getElementById('prodCant').value||20);if(!p)return;document.getElementById('prodDetalle').innerHTML=(p.receta||[]).map(r=>{let m=D.materias.find(x=>x.nombre===r.materia);let nec=r.cant*cant;let tiene=m?m.stock:0;return r.materia+': Necesitas '+nec+' - Tienes '+tiene+' '+(tiene>=nec?'✅':'❌')}).join('<br>')||'Sin receta';}function renderK(){if(!D)return;let q=(document.getElementById('filtroK').value||'').toLowerCase();let list=D.movimientos.filter(m=>!q||m.nombre.toLowerCase().includes(q));document.getElementById('listaK').innerHTML=list.slice(0,60).map(m=>'<div class="row"><div><b>'+m.tipo+'</b> - '+m.nombre+'<br><span class="small">'+m.fecha+' - '+m.motivo+'</span></div><b>'+(m.tipo==='ENTRADA'?'+':'-')+m.cantidad+'</b></div>').join('');}async function post(u,b){let r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});let j=await r.json();if(!j.ok)toast('Error: '+(j.error||''));else toast('Guardado ✅');cargar();return j;}async function guardarConfig(){clearTimeout(timer);timer=setTimeout(async()=>{await fetch('/api/negocio',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:document.getElementById('cfgNombre').value,gastosMensuales:document.getElementById('cfgGastos').value,gananciaDeseada:document.getElementById('cfgGanancia').value,mermaPct:document.getElementById('cfgMerma').value})});cargar();},600);}async function addMP(){if(!document.getElementById('mpNombre').value){toast('Falta nombre');return;}await post('/api/materia',{nombre:document.getElementById('mpNombre').value,unidad:document.getElementById('mpUnidad').value,proveedor:document.getElementById('mpProv').value,stock:document.getElementById('mpStock').value,costoProm:document.getElementById('mpCosto').value,min:document.getElementById('mpMin').value,vence:document.getElementById('mpVence').value});}async function entrada(){await post('/api/entrada',{nombre:document.getElementById('entMP').value,cantidad:document.getElementById('entCant').value,costo:document.getElementById('entCosto').value});}async function salida(){await post('/api/salida',{nombre:document.getElementById('salMP').value,cantidad:document.getElementById('salCant').value,motivo:document.getElementById('salMotivo').value});}async function addPT(){if(!document.getElementById('ptNombre').value){toast('Falta nombre');return;}let rec=(document.getElementById('ptReceta').value||'').split(',').filter(s=>s.includes(':')).map(s=>{let [materia,cant]=s.split(':');return{materia:materia.trim(),cant:parseFloat(cant)}});await post('/api/producto',{nombre:document.getElementById('ptNombre').value,precio:document.getElementById('ptPrecio').value,receta:rec});}async function producir(){let r=await fetch('/api/producir',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:parseInt(document.getElementById('prodSel').value),cantidad:parseInt(document.getElementById('prodCant').value)})});let j=await r.json();if(!j.ok)toast(j.error);else toast('Producido ✅');cargar();}async function vender(){await post('/api/vender',{id:parseInt(document.getElementById('venSel').value),cantidad:parseInt(document.getElementById('venCant').value),cliente:document.getElementById('venCliente').value});}async function cambiarPrecio(id){await post('/api/cambiar-precio',{id,precio:parseFloat(document.getElementById('precio-'+id).value)});}async function usarIdeal(id,p){await post('/api/cambiar-precio',{id,precio:p});}cargar();setInterval(cargar,2000);</script></body></html>`);
-    return;
-  }
+
   res.statusCode = 404; res.end('No encontrado');
 });
-server.listen(PORT, () => { console.log('CONTROL PRO POR JAMIL HERNANDEZ - ENCENDIDO EN PUERTO ' + PORT); console.log('http://localhost:' + PORT); });
+
+server.listen(PORT, () => { console.log('CONTROL PRO 2.0 POR JAMIL HERNANDEZ - ENCENDIDO EN PUERTO ' + PORT); console.log('http://localhost:' + PORT); });

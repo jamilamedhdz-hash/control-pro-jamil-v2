@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="azul_pro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CONTROL PRO - Por Jamil Hernandez</title>
+<link rel="stylesheet" href="/css/themes.css">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div><b id="negNombre">Mi Empresa</b><br><span style="color:#9ca3af;font-size:12px">CONTROL PRO • Creado por Jamil Hernandez</span></div>
+    <div class="controls">
+      <select id="selIdioma" onchange="cambiarIdioma(this.value)"><option value="es">🇳🇮 Español</option><option value="en">🇺🇸 English</option></select>
+      <select id="selTema" onchange="cambiarTema(this.value)"><option value="azul_pro">🎨 Azul Pro</option><option value="verde_dinero">💚 Verde Dinero</option><option value="oscuro_elite">🌙 Oscuro Elite</option><option value="claro_clean">☀️ Claro Clean</option></select>
+      <div class="live"><span class="dot"></span><span id="liveHora">EN VIVO</span></div>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><span data-i18n="ganancia_neta">GANANCIA NETA EN VIVO</span><br><b id="ganNeta">C$ 0</b><div class="small" id="ganNetaSub"></div></div>
+    <div class="kpi"><span data-i18n="ganancia_ventas">GANANCIA POR VENTAS</span><br><b id="ganVentas">C$ 0</b></div>
+    <div class="kpi"><span data-i18n="perdida_merma">PÉRDIDA POR MERMA</span><br><b id="perdMerma" style="color:#b91c1c">C$ 0</b></div>
+    <div class="kpi"><span data-i18n="valor_inventario">VALOR EN INVENTARIO</span><br><b id="valorTotal">C$ 0</b><div class="small" id="valorSub"></div></div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><span data-i18n="activos_total">✅ ACTIVOS - TOTAL</span><br><b id="kpiActivos" style="color:#065f46">C$ 0</b></div>
+    <div class="kpi"><span data-i18n="pasivos_total">❌ PASIVOS - TOTAL</span><br><b id="kpiPasivos" style="color:#b91c1c">C$ 0</b></div>
+    <div class="kpi"><span data-i18n="patrimonio">💰 PATRIMONIO REAL</span><br><b id="kpiPatrimonio">C$ 0</b></div>
+    <div class="kpi"><span data-i18n="iva_gastos">🧾 IVA + GASTOS / GANANCIA REAL</span><br><b id="kpiGanReal">C$ 0</b><div class="small" id="kpiIvaSub"></div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3 data-i18n="recomendaciones">Recomendaciones en Tiempo Real</h3><div id="recos"></div>
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px">
+      <h3 style="font-size:14px" data-i18n="config_titulo">Tus números reales + Configuración PRO</h3>
+      <div class="row2"><div><label data-i18n="gastos_mensuales">Gastos mensuales reales</label><input id="cfgGastos" type="number" value="3000" oninput="guardarConfig()"></div><div><label data-i18n="ganancia_quieres">Ganancia que querés (%)</label><input id="cfgGanancia" type="number" value="25" oninput="guardarConfig()"></div></div>
+      <div class="row2"><div><label data-i18n="merma_normal">Merma normal (%)</label><input id="cfgMerma" type="number" value="5" oninput="guardarConfig()"></div><div><label data-i18n="nombre_empresa">Nombre de tu empresa</label><input id="cfgNombre" oninput="guardarConfig()"></div></div>
+      <div class="row2"><div><label data-i18n="iva_label">IVA / Impuesto % (Nicaragua 15%)</label><input id="cfgIva" type="number" value="15" oninput="guardarConfig()"></div><div><label data-i18n="moneda">Moneda</label><select id="cfgMoneda" onchange="guardarConfig()"><option>C$</option><option>$</option><option>€</option></select></div></div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" id="t-panel" onclick="show('panel')" data-i18n="panel">Panel Ganancia / Pérdida</button>
+    <button class="tab" id="t-materia" onclick="show('materia')" data-i18n="materia">Materia Prima</button>
+    <button class="tab" id="t-produccion" onclick="show('produccion')" data-i18n="produccion">Producción y Ventas</button>
+    <button class="tab" id="t-activos" onclick="show('activos')" data-i18n="activos">✅ Activos</button>
+    <button class="tab" id="t-pasivos" onclick="show('pasivos')" data-i18n="pasivos">❌ Pasivos</button>
+    <button class="tab" id="t-impuestos" onclick="show('impuestos')" data-i18n="impuestos">🧾 Impuestos y Gastos</button>
+    <button class="tab" id="t-kardex" onclick="show('kardex')" data-i18n="kardex">Kardex</button>
+  </div>
+
+  <div id="v-panel"><div class="card"><h3 data-i18n="por_producto">Por Producto - En Vivo</h3><div id="listaAnalisis"></div></div></div>
+
+  <div id="v-materia" class="hidden"><div class="grid">
+    <div class="card"><h3 data-i18n="materia_titulo">Materia Prima / Inventario</h3><div id="listaMP"></div>
+      <h3 style="margin-top:14px" data-i18n="agregar_materia">Agregar Materia Prima</h3>
+      <label data-i18n="nombre">Nombre *</label><input id="mpNombre" data-i18n-ph="ph_materia" placeholder="Ej. Harina de Trigo">
+      <div class="row2"><div><label data-i18n="unidad">Unidad</label><select id="mpUnidad"><option>lb</option><option>kg</option><option>litro</option><option>unidad</option><option>caja</option></select></div><div><label data-i18n="proveedor">Proveedor</label><input id="mpProv"></div></div>
+      <div class="row2"><div><label data-i18n="stock">Stock *</label><input id="mpStock" type="number" placeholder="50"></div><div><label data-i18n="costo_prom">Costo Promedio *</label><input id="mpCosto" type="number" placeholder="22"></div></div>
+      <div class="row2"><div><label data-i18n="stock_min">Stock Mínimo</label><input id="mpMin" type="number" placeholder="10"></div><div><label data-i18n="vencimiento">Vencimiento</label><input id="mpVence" type="date"></div></div>
+      <button class="btn btn-green" onclick="addMP()" style="margin-top:10px" data-i18n="guardar_materia">Guardar Materia Prima</button>
+    </div>
+    <div>
+      <div class="card"><h3 data-i18n="entrada">Entrada - Compra</h3><label data-i18n="materia_label">Materia</label><select id="entMP"></select><div class="row2"><div><label data-i18n="cantidad">Cantidad</label><input id="entCant" type="number" value="10"></div><div><label data-i18n="costo_unidad">Costo por Unidad</label><input id="entCosto" type="number" value="22"></div></div><button class="btn" onclick="entrada()" style="margin-top:10px" data-i18n="registrar_entrada">Registrar Entrada</button></div>
+      <div class="card" style="margin-top:14px"><h3 data-i18n="salida">Salida - Merma / Uso</h3><label data-i18n="que_salio">¿Qué salió?</label><select id="salMP"></select><div class="row2"><div><label data-i18n="cantidad">Cantidad</label><input id="salCant" type="number" value="1"></div><div><label data-i18n="motivo">Motivo</label><select id="salMotivo"><option>Merma / Dano</option><option>Vencimiento</option><option>Uso Interno / Consumo</option><option>Ajuste por Conteo</option></select></div></div><button class="btn" onclick="salida()" style="margin-top:10px;background:#991b1b" data-i18n="registrar_salida">Registrar Salida</button></div>
+    </div>
+  </div></div>
+
+  <div id="v-produccion" class="hidden"><div class="grid">
+    <div class="card"><h3 data-i18n="productos_terminados">Productos Terminados</h3><div id="listaPT"></div>
+      <h3 style="margin-top:14px" data-i18n="crear_producto">Crear Producto</h3><label data-i18n="nombre">Nombre *</label><input id="ptNombre" data-i18n-ph="ph_producto" placeholder="Ej. Pan Simple">
+      <div class="row2"><div><label data-i18n="precio_venta">Precio Venta *</label><input id="ptPrecio" type="number" placeholder="19"></div><div><label data-i18n="receta">Receta Ej: Harina de Trigo:0.5, Azucar:0.1</label><input id="ptReceta" placeholder="Harina de Trigo:0.5, Azucar:0.1"></div></div>
+      <button class="btn btn-green" onclick="addPT()" style="margin-top:10px" data-i18n="crear_producto_btn">Crear Producto</button>
+    </div>
+    <div>
+      <div class="card"><h3 data-i18n="producir_titulo">Producir</h3><label data-i18n="producto">Producto</label><select id="prodSel"></select><label data-i18n="cantidad">Cantidad</label><input id="prodCant" type="number" value="20"><div id="prodDetalle" style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;margin:10px 0;font-size:13px"></div><button class="btn" onclick="producir()" data-i18n="producir_btn">Producir Ahora</button></div>
+      <div class="card" style="margin-top:14px"><h3 data-i18n="vender_titulo">Vender</h3><label data-i18n="producto">Producto</label><select id="venSel"></select><div class="row2"><div><label data-i18n="cantidad">Cantidad</label><input id="venCant" type="number" value="1"></div><div><label data-i18n="cliente">Cliente</label><input id="venCliente" data-i18n-ph="ph_cliente" placeholder="Cliente General"></div></div><button class="btn btn-green" onclick="vender()" style="margin-top:10px" data-i18n="vender_btn">Vender</button><div id="listaVentas" style="margin-top:10px"></div></div>
+    </div>
+  </div></div>
+
+  <div id="v-activos" class="hidden"><div class="grid">
+    <div class="card"><h3 data-i18n="activos_titulo">✅ Activos - Lo que TENÉS</h3><div id="listaActivos"></div></div>
+    <div class="card"><h3 data-i18n="agregar_activo">Agregar Activo</h3><label data-i18n="nombre">Nombre *</label><input id="actNombre" data-i18n-ph="ph_activo" placeholder="Ej. Caja, Banco"><label data-i18n="tipo">Tipo</label><select id="actTipo"><option>Efectivo</option><option>Banco</option><option>Inventario</option><option>Cuentas por Cobrar</option><option>Equipo</option></select><label data-i18n="monto">Monto *</label><input id="actMonto" type="number" placeholder="5000"><button class="btn btn-green" onclick="addActivo()" style="margin-top:10px" data-i18n="agregar_activo_btn">Agregar Activo</button></div>
+  </div></div>
+
+  <div id="v-pasivos" class="hidden"><div class="grid">
+    <div class="card"><h3 data-i18n="pasivos_titulo">❌ Pasivos - Lo que DEBÉS</h3><div id="listaPasivos"></div></div>
+    <div class="card"><h3 data-i18n="agregar_pasivo">Agregar Pasivo</h3><label data-i18n="nombre">Nombre *</label><input id="pasNombre" data-i18n-ph="ph_pasivo" placeholder="Ej. Deuda Proveedor"><label data-i18n="tipo">Tipo</label><select id="pasTipo"><option>Proveedor</option><option>Préstamo</option><option>Impuesto por Pagar</option><option>Renta por Pagar</option></select><label data-i18n="monto">Monto *</label><input id="pasMonto" type="number" placeholder="3000"><button class="btn" onclick="addPasivo()" style="margin-top:10px;background:#991b1b" data-i18n="agregar_pasivo_btn">Agregar Pasivo</button></div>
+  </div></div>
+
+  <div id="v-impuestos" class="hidden"><div class="grid">
+    <div class="card"><h3 data-i18n="impuestos_titulo">🧾 Impuestos y Otros Gastos</h3><div id="listaGastos"></div><div class="small">El IVA se calcula solo en cada venta según tu % configurado.</div></div>
+    <div class="card"><h3 data-i18n="agregar_gasto">Agregar Gasto / Impuesto</h3><label data-i18n="nombre">Nombre *</label><input id="gasNombre" data-i18n-ph="ph_gasto" placeholder="Ej. DGI, Alcaldía"><label data-i18n="tipo">Tipo</label><select id="gasTipo"><option>Impuesto</option><option>Renta</option><option>Luz / Agua</option><option>Salario</option><option>Transporte</option><option>Otro</option></select><label data-i18n="monto">Monto *</label><input id="gasMonto" type="number" placeholder="1000"><button class="btn" onclick="addGasto()" style="margin-top:10px" data-i18n="agregar_gasto_btn">Agregar Gasto</button></div>
+  </div></div>
+
+  <div id="v-kardex" class="hidden"><div class="card"><h3 data-i18n="kardex_titulo">Kardex</h3><input id="filtroK" data-i18n-ph="buscar" placeholder="Buscar..." oninput="renderK()"><div id="listaK" style="margin-top:10px"></div></div></div>
+
+  <div class="footer"><span data-i18n="footer1">© 2026 CONTROL PRO • Creado y desarrollado por Jamil Hernandez • Managua, Nicaragua</span><br><span data-i18n="footer2">Sistema de Control para Cualquier Negocio - Web Permanente</span></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="/js/app.js"></script>
+</body>
+</html>

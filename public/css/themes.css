@@ -1,0 +1,6 @@
+/* PALETAS - Cambiá el tema en config.js y todo cambia */
+:root{--bg:#f3f4f6;--card:#fff;--top:#111827;--primary:#111827;--accent:#065f46;--text:#111827;--muted:#6b7280;--border:#e5e7eb;--input-bg:#fff;--input-text:#111827;--row-border:#f3f4f6}
+[data-theme="azul_pro"]{--bg:#f3f4f6;--card:#fff;--top:#111827;--primary:#111827;--accent:#065f46;--text:#111827;--muted:#6b7280;--border:#e5e7eb;--input-bg:#fff;--input-text:#111827;--row-border:#f3f4f6}
+[data-theme="verde_dinero"]{--bg:#f0fdf4;--card:#fff;--top:#052e16;--primary:#166534;--accent:#16a34a;--text:#111827;--muted:#6b7280;--border:#dcfce7;--input-bg:#fff;--input-text:#111827;--row-border:#f0fdf4}
+[data-theme="oscuro_elite"]{--bg:#0f172a;--card:#1e293b;--top:#000;--primary:#f59e0b;--accent:#f59e0b;--text:#f8fafc;--muted:#94a3b8;--border:#334155;--input-bg:#0f172a;--input-text:#f8fafc;--row-border:#334155}
+[data-theme="claro_clean"]{--bg:#fff;--card:#f9fafb;--top:#111827;--primary:#111827;--accent:#2563eb;--text:#111827;--muted:#6b7280;--border:#e5e7eb;--input-bg:#fff;--input-text:#111827;--row-border:#e5e7eb}
